@@ -226,8 +226,8 @@ def iterative_resolve():
     
     print(f"Starting iterative resolution for {domain_name}\n")
 
-    # Step 1: Query root servers
-    print("Step 1: Querying root servers...")
+    # Query root servers
+    print("Querying root servers")
     response_data = None
     transaction_id = None
     root_rtt = 0
@@ -251,19 +251,17 @@ def iterative_resolve():
         print("All root servers failed to respond")
         return None
 
-    # Parse root server response
     parsed = parse_dns_response(response_data, transaction_id)
     if not parsed:
         print("Failed to parse root server response")
         return None
 
-    # Step 2: Extract TLD server from authority or additional records
-    print("\nStep 2: Extracting TLD server information...")
+    print("\nExtracting TLD server information")
     tld_servers = []
     
-    # Look for NS records in authority section
+    # Extract TLD servers
     for record in parsed["authority"]:
-        if record["type"] == 2:  # NS record
+        if record["type"] == 2:  
             print(f"Found TLD NS: {record['rdata']}")
             tld_servers.append(record["rdata"])
     
@@ -271,7 +269,7 @@ def iterative_resolve():
         print("No TLD servers found")
         return None
 
-    # Get IP addresses of TLD servers from additional section
+    # Get IP addresses of TLD servers
     tld_server_ips = []
     for record in parsed["additional"]:
         if record["type"] == 1:  # A record
@@ -281,7 +279,7 @@ def iterative_resolve():
     # If no IPs in additional section, resolve the NS domain names
     if not tld_server_ips:
         print("No TLD IPs in additional records, resolving NS names...")
-        for ns_domain in tld_servers[:3]:  # Try first 3
+        for ns_domain in tld_servers[:3]:
             ip = domain_to_ip(ns_domain, root_server_ips[0])
             if ip:
                 tld_server_ips.append(ip)
@@ -291,8 +289,8 @@ def iterative_resolve():
         print("Could not get TLD server IPs")
         return None
 
-    # Step 3: Query TLD servers
-    print("\nStep 3: Querying TLD servers...")
+    # Query TLD servers
+    print("\nQuerying TLD servers")
     response_data = None
     transaction_id = None
     tld_rtt = 0
@@ -322,19 +320,19 @@ def iterative_resolve():
         print("Failed to parse TLD server response")
         return None
 
-    # Check if we got the answer already
+    # Check for final answer
     for record in parsed["answers"]:
-        if record["type"] == 1:  # A record
+        if record["type"] == 1:  
             print(f"\nFinal IP address: {record['rdata']}")
             print(f"Total RTT: {total_rtt*1000:.2f} ms")
             return record["rdata"], total_rtt
 
-    # Step 4: Extract authoritative server
-    print("\nStep 4: Extracting authoritative server information...")
+    # Extract authoritative server
+    print("\nExtracting authoritative server information")
     auth_servers = []
     
     for record in parsed["authority"]:
-        if record["type"] == 2:  # NS record
+        if record["type"] == 2:  
             print(f"Found authoritative NS: {record['rdata']}")
             auth_servers.append(record["rdata"])
     
@@ -345,13 +343,13 @@ def iterative_resolve():
     # Get IP addresses of authoritative servers
     auth_server_ips = []
     for record in parsed["additional"]:
-        if record["type"] == 1:  # A record
+        if record["type"] == 1:  
             print(f"Authoritative server IP: {record['rdata']}")
             auth_server_ips.append(record["rdata"])
     
     # If no IPs in additional section, resolve the NS domain names
     if not auth_server_ips:
-        print("No auth IPs in additional records, resolving NS names...")
+        print("No auth IPs in additional records, resolving NS names")
         for ns_domain in auth_servers[:3]:
             ip = domain_to_ip(ns_domain, tld_server_ips[0])
             if ip:
@@ -362,8 +360,8 @@ def iterative_resolve():
         print("Could not get authoritative server IPs")
         return None
 
-    # Step 5: Query authoritative servers
-    print("\nStep 5: Querying authoritative servers...")
+    # Query authoritative servers
+    print("\nQuerying authoritative servers")
     for server_ip in auth_server_ips:
         print(f"Trying authoritative server {server_ip}")
         query, tid = build_dns_query(domain_name, query_type=1)
@@ -376,7 +374,7 @@ def iterative_resolve():
             parsed = parse_dns_response(response, tid)
             if parsed:
                 for record in parsed["answers"]:
-                    if record["type"] == 1:  # A record
+                    if record["type"] == 1:  
                         print(f"\nFinal IP address: {record['rdata']}")
                         print(f"Total RTT: {total_rtt*1000:.2f} ms")
                         return record["rdata"], total_rtt
@@ -388,6 +386,8 @@ def iterative_resolve():
 
 
 def send_http_request(ip_address, domain_name = "tmz.com"):
+
+    # Send HTTP GET request to the resolved IP address
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(10)
@@ -402,6 +402,19 @@ def send_http_request(ip_address, domain_name = "tmz.com"):
 
         if response:
             print(f"HTTP response received from {ip_address} in {rtt*1000:.2f} ms")
+
+            response_string = response.decode('utf-8', errors='ignore')
+            header_end = response_string.find("\r\n\r\n")
+
+            if header_end != -1:
+                html_content = response_string[header_end+4:]
+            else:
+                html_content = response_string
+            
+            with open ("tmz_response.html", "w", encoding='utf-8') as f:
+                f.write(html_content)
+            print("HTTP response saved to tmz_response.html")
+
             return rtt
         else:
             print("No HTTP response received")
