@@ -7,7 +7,7 @@ def build_dns_query(domain_name, query_type = 1):
     
     # Header
     transaction_id = random.randint(0, 65535)    
-    flags = 0x0100
+    flags = 0x0000
     question_count = 1
     answer_count = 0
     authority_count = 0
